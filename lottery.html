@@ -56,6 +56,11 @@
   .chip.B{background:var(--coral)} .chip.D{background:var(--teal)}
   .chip.out{background:#fff2;color:var(--muted);text-decoration:line-through;font-weight:400}
   .foot{margin-top:22px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+  .box{position:relative}
+  .box.over textarea{outline:4px dashed var(--gold);outline-offset:-4px;background:#fff8e0}
+  .boxhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .file{background:#fff2;color:#fff;font-size:15px;padding:6px 12px;border-radius:8px}
+  .stat{font-size:14px;color:var(--gold);margin-top:4px;min-height:1.4em}
   @media (max-width:760px){.lists,.two{grid-template-columns:1fr}}
 </style>
 </head>
@@ -66,11 +71,14 @@
 
   <!-- 1 名單 -->
   <section class="panel" id="setup">
-    <h2>步驟 1　貼上名單（老師操作，名單只留在這台電腦）</h2>
+    <h2>步驟 1　放入名單（老師操作，名單只留在這台電腦，不會上傳）</h2>
     <div class="two">
-      <div><span class="pill pB">B 班</span><textarea id="tB" placeholder="一行一位，可以直接從 Excel 複製「學號＋姓名」兩欄貼上"></textarea></div>
-      <div><span class="pill pD">D 班</span><textarea id="tD" placeholder="一行一位，可以直接從 Excel 複製「學號＋姓名」兩欄貼上"></textarea></div>
+      <div class="box" id="boxB"><div class="boxhead"><span class="pill pB">B 班</span><button class="file" data-for="B">選擇 Excel 檔</button></div>
+        <textarea id="tB" placeholder="把 B 班的 Excel 檔直接拖進這個框&#10;（或按右上角「選擇 Excel 檔」，也可以複製貼上）"></textarea><div class="stat" id="sB"></div></div>
+      <div class="box" id="boxD"><div class="boxhead"><span class="pill pD">D 班</span><button class="file" data-for="D">選擇 Excel 檔</button></div>
+        <textarea id="tD" placeholder="把 D 班的 Excel 檔直接拖進這個框&#10;（或按右上角「選擇 Excel 檔」，也可以複製貼上）"></textarea><div class="stat" id="sD"></div></div>
     </div>
+    <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" style="display:none">
     <div class="row">
       <span>冠軍班：</span>
       <div class="radio">
@@ -84,8 +92,10 @@
       <label>冠軍班抽獎 <input type="number" id="nChamp" value="15" min="0"> 位</label>
       <label>獎品 <input type="text" id="pChamp" value="100 元禮券"></label>
     </div>
-    <div class="row"><button class="go" id="toRoll">下一步：點名 ▶</button></div>
-    <div class="hint">有學號的話，抽中時會在姓名下面顯示學號末 3 碼，方便確認是不是同名的人。一人只會中一次：全場抽獎中過的人，不會再進冠軍班抽獎。</div>
+    <div class="row"><button class="go" id="toStage">開始抽獎 ▶</button><button class="ghost" id="toRoll">先點名再抽（可略過）</button></div>
+    <div class="hint">不用點名也可以：抽到的人沒回應，按「不在場，重抽」就好。<br>
+      一個 Excel 檔裡如果有兩個工作表，名稱有「B」和「D」，拖進任一框就會兩班一起填好。<br>
+      有學號的話，抽中時會在姓名下面顯示學號末 3 碼，方便確認是不是同名的人。一人只會中一次：全場抽獎中過的人，不會再進冠軍班抽獎。</div>
   </section>
 
   <!-- 2 點名 -->
@@ -215,17 +225,82 @@ function draw(){
   tick();
 }
 
-$("toRoll").onclick = () => {
+// ===== Excel 拖放 / 選檔 =====
+let XLSXlib = null;
+function loadXLSX(){
+  if(XLSXlib) return Promise.resolve(XLSXlib);
+  return new Promise((ok, bad) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+    s.onload = () => { XLSXlib = window.XLSX; ok(XLSXlib); };
+    s.onerror = () => bad(new Error("讀取 Excel 的元件載入失敗（請確認有網路），可以改用複製貼上。"));
+    document.head.appendChild(s);
+  });
+}
+// 一個工作表 → 「學號<Tab>姓名」多行文字；找得到「姓名」欄就只取學號、姓名兩欄
+function sheetToLines(X, ws){
+  const rows = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" }).map(r => r.map(c => String(c).trim()));
+  let h = -1, nc = -1, ic = -1;
+  for(let i = 0; i < Math.min(rows.length, 15); i++){
+    const n = rows[i].findIndex(c => /姓\s*名/.test(c));
+    if(n >= 0){ h = i; nc = n; ic = rows[i].findIndex(c => /學\s*號/.test(c)); break; }
+  }
+  if(h < 0) return rows.filter(r => r.some(Boolean)).map(r => r.filter(Boolean).join("\t")).join("\n");
+  return rows.slice(h + 1).filter(r => r[nc]).map(r => (ic >= 0 && r[ic] ? r[ic] + "\t" : "") + r[nc]).join("\n");
+}
+function fillBox(cls, text, src){
+  $("t" + cls).value = text;
+  $("s" + cls).textContent = `已讀入 ${parse(text, cls).length} 人（${src}）`;
+}
+async function readFile(file, cls){
+  $("s" + cls).textContent = "讀取中…";
+  try{
+    let wb;
+    if(/\.csv$/i.test(file.name)){
+      const X = await loadXLSX(); wb = X.read(await file.text(), { type: "string" });
+    }else{
+      const X = await loadXLSX(); wb = X.read(new Uint8Array(await file.arrayBuffer()), { type: "array" });
+    }
+    const X = XLSXlib, names = wb.SheetNames;
+    const sB = names.find(n => /B/i.test(n)), sD = names.find(n => /D/i.test(n));
+    if(names.length > 1 && sB && sD && sB !== sD){
+      fillBox("B", sheetToLines(X, wb.Sheets[sB]), file.name + "／" + sB);
+      fillBox("D", sheetToLines(X, wb.Sheets[sD]), file.name + "／" + sD);
+    }else{
+      fillBox(cls, sheetToLines(X, wb.Sheets[names[0]]), file.name);
+    }
+  }catch(e){ $("s" + cls).textContent = ""; alert(e.message || "這個檔案讀不出來，可以改用複製貼上。"); }
+}
+let fileFor = "B";
+document.querySelectorAll(".file").forEach(b => b.onclick = () => { fileFor = b.dataset.for; $("fileIn").value = ""; $("fileIn").click(); });
+$("fileIn").onchange = e => { const f = e.target.files[0]; if(f) readFile(f, fileFor); };
+["B", "D"].forEach(c => {
+  const box = $("box" + c);
+  box.addEventListener("dragover", e => { e.preventDefault(); box.classList.add("over"); });
+  box.addEventListener("dragleave", () => box.classList.remove("over"));
+  box.addEventListener("drop", e => {
+    e.preventDefault(); e.stopPropagation(); box.classList.remove("over");
+    const f = e.dataTransfer.files[0]; if(f) readFile(f, c);
+  });
+  $("t" + c).addEventListener("input", () => { $("s" + c).textContent = ""; });
+});
+// 拖到框外面時，不要讓瀏覽器直接打開檔案
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => e.preventDefault());
+
+function build(view){
   const champ = document.querySelector("input[name=champ]:checked");
   const B = parse($("tB").value, "B"), D = parse($("tD").value, "D");
-  if(!B.length && !D.length){ alert("請先貼上名單"); return; }
+  if(!B.length && !D.length){ alert("請先放入名單"); return; }
   if(!champ){ alert("請先選冠軍班"); return; }
   const nAll = parseInt($("nAll").value, 10), nChamp = parseInt($("nChamp").value, 10);
   if(isNaN(nAll) || isNaN(nChamp)){ alert("人數請填數字"); return; }
   S = { people: [...B, ...D], champClass: champ.value, nAll, nChamp, pAll: $("pAll").value, pChamp: $("pChamp").value,
-        phase: nAll > 0 ? "all" : "champ", all: [], champ: [], view: "roll" };
-  save(); render();
-};
+        phase: nAll > 0 ? "all" : "champ", all: [], champ: [], view };
+  save(); if(view === "stage") setCard(null); render();
+}
+$("toRoll").onclick = () => build("roll");
+$("toStage").onclick = () => build("stage");
 document.addEventListener("click", e => {
   const el = e.target.closest(".p[data-id]"); if(!el || !S) return;
   const p = byId(el.dataset.id); p.present = !p.present; save(); renderRoll();
