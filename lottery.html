@@ -56,6 +56,10 @@
   .chip.B{background:var(--coral)} .chip.D{background:var(--teal)}
   .chip.out{background:#fff2;color:var(--muted);text-decoration:line-through;font-weight:400}
   .foot{margin-top:22px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+  .tabs{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{background:#fff1;color:var(--muted);font-size:18px;padding:10px 18px}
+  .tab.on{background:var(--gold);color:var(--navy)}
+  .tab:disabled{cursor:default}
   .box{position:relative}
   .box.over textarea{outline:4px dashed var(--gold);outline-offset:-4px;background:#fff8e0}
   .boxhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -87,15 +91,25 @@
       </div>
     </div>
     <div class="row">
-      <label>全場抽獎 <input type="number" id="nAll" value="5" min="0"> 位</label>
+      <label>幸運獎（兩班一起抽） <input type="number" id="nAll" value="5" min="0"> 位</label>
       <label>獎品 <input type="text" id="pAll" value="200 元禮券"></label>
-      <label>冠軍班抽獎 <input type="number" id="nChamp" value="15" min="0"> 位</label>
+    </div>
+    <div class="row">
+      <label>冠軍班獎（只抽冠軍班） <input type="number" id="nChamp" value="15" min="0"> 位</label>
       <label>獎品 <input type="text" id="pChamp" value="100 元禮券"></label>
     </div>
+    <div class="row">
+      <span>這次要抽：</span>
+      <div class="radio">
+        <label><input type="radio" name="first" value="all"> 幸運獎（兩班一起抽）</label>
+        <label><input type="radio" name="first" value="champ"> 冠軍班獎</label>
+      </div>
+    </div>
     <div class="row"><button class="go" id="toStage">開始抽獎 ▶</button><button class="ghost" id="toRoll">先點名再抽（可略過）</button></div>
-    <div class="hint">不用點名也可以：抽到的人沒回應，按「不在場，重抽」就好。<br>
+    <div class="hint">抽獎畫面上方可以隨時切換「幸運獎／冠軍班獎」，兩邊的結果都會保留。<br>
+      不用點名也可以：抽到的人沒回應，按「不在場，重抽」就好。<br>
       一個 Excel 檔裡如果有兩個工作表，名稱有「B」和「D」，拖進任一框就會兩班一起填好。<br>
-      有學號的話，抽中時會在姓名下面顯示學號末 3 碼，方便確認是不是同名的人。一人只會中一次：全場抽獎中過的人，不會再進冠軍班抽獎。</div>
+      有學號的話，抽中時會在姓名下面顯示學號末 3 碼，方便確認是不是同名的人。一人只會中一次：幸運獎和冠軍班獎不會重複中。</div>
   </section>
 
   <!-- 2 點名 -->
@@ -114,9 +128,12 @@
 
   <!-- 3 舞台 -->
   <section id="stage">
+    <div class="tabs">
+      <button class="tab" id="tabAll" data-ph="all"></button>
+      <button class="tab" id="tabChamp" data-ph="champ"></button>
+    </div>
     <div class="phase">
       <div class="t" id="phaseTitle"></div>
-      <button class="ghost" id="nextPhase" style="display:none">開始冠軍班抽獎 ▶</button>
     </div>
     <div class="card" id="card"><div class="nm" id="nm">?</div><div class="meta" id="meta"></div></div>
     <div class="ctrl">
@@ -187,10 +204,14 @@ function render(){
   show("stage");
   const cn = S.champClass + " 班";
   $("phaseTitle").innerHTML = S.phase === "all"
-    ? `全場抽獎<small>兩班在場同學｜${S.pAll} × ${S.nAll} 位</small>`
-    : `冠軍班抽獎：${cn}<small>只抽 ${cn} 在場同學｜${S.pChamp} × ${S.nChamp} 位</small>`;
-  $("hAll").textContent = `全場抽獎（${S.pAll}）`;
-  $("hChamp").textContent = `冠軍班 ${cn}（${S.pChamp}）`;
+    ? `幸運獎（兩班一起抽）<small>B 班＋D 班｜${S.pAll} × ${S.nAll} 位</small>`
+    : `冠軍班獎：${cn}<small>只抽 ${cn}｜${S.pChamp} × ${S.nChamp} 位</small>`;
+  $("tabAll").textContent = `幸運獎（兩班）${valid(S.all)}/${S.nAll}`;
+  $("tabChamp").textContent = `冠軍班獎（${cn}）${valid(S.champ)}/${S.nChamp}`;
+  $("tabAll").className = "tab" + (S.phase === "all" ? " on" : "");
+  $("tabChamp").className = "tab" + (S.phase === "champ" ? " on" : "");
+  $("hAll").textContent = `幸運獎（${S.pAll}）`;
+  $("hChamp").textContent = `冠軍班獎 ${cn}（${S.pChamp}）`;
   const chip = x => { const p = byId(x.id); return `<span class="chip ${x.out ? "out" : p.cls}">${p.name}</span>`; };
   $("lAll").innerHTML = S.all.map(chip).join("") || `<span class="hint">還沒抽</span>`;
   $("lChamp").innerHTML = S.champ.map(chip).join("") || `<span class="hint">還沒抽</span>`;
@@ -198,10 +219,13 @@ function render(){
   $("draw").disabled = done || pool().length === 0;
   $("count").textContent = `已抽 ${valid(list())} / ${target()} 位　還有 ${pool().length} 人可抽`;
   if(!done && pool().length === 0) $("count").textContent += "（可抽的人用完了）";
-  $("nextPhase").style.display = (S.phase === "all" && valid(S.all) >= S.nAll) ? "inline-block" : "none";
   const last = list()[list().length - 1];
   $("absent").disabled = !(last && !last.out);
-  if(done && S.phase === "champ") $("count").textContent = "抽獎完成！請得獎同學上台領獎、簽收。";
+  if(done){
+    const otherDone = S.phase === "all" ? valid(S.champ) >= S.nChamp : valid(S.all) >= S.nAll;
+    $("count").textContent = otherDone ? "兩個獎都抽完了！請得獎同學上台領獎、簽收。"
+      : (S.phase === "all" ? "幸運獎抽完了。要抽冠軍班獎，請按上方「冠軍班獎」。" : "冠軍班獎抽完了。要抽幸運獎，請按上方「幸運獎」。");
+  }
 }
 function setCard(p, mode){
   const c = $("card");
@@ -295,8 +319,10 @@ function build(view){
   if(!champ){ alert("請先選冠軍班"); return; }
   const nAll = parseInt($("nAll").value, 10), nChamp = parseInt($("nChamp").value, 10);
   if(isNaN(nAll) || isNaN(nChamp)){ alert("人數請填數字"); return; }
+  const first = document.querySelector("input[name=first]:checked");
+  if(!first){ alert("請先選「這次要抽」：幸運獎或冠軍班獎"); return; }
   S = { people: [...B, ...D], champClass: champ.value, nAll, nChamp, pAll: $("pAll").value, pChamp: $("pChamp").value,
-        phase: nAll > 0 ? "all" : "champ", all: [], champ: [], view };
+        phase: first.value, all: [], champ: [], view };
   save(); if(view === "stage") setCard(null); render();
 }
 $("toRoll").onclick = () => build("roll");
@@ -322,7 +348,10 @@ $("absent").onclick = () => {
   const p = byId(last.id);
   if(confirm(`${p.name} 不在場，作廢重抽？`)){ last.out = true; p.present = false; save(); setCard(null); render(); }
 };
-$("nextPhase").onclick = () => { S.phase = "champ"; save(); setCard(null); render(); };
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  if(rolling || !S || S.phase === b.dataset.ph) return;
+  S.phase = b.dataset.ph; save(); setCard(null); render();
+});
 $("undoLast").onclick = () => {
   const l = list(); if(!l.length) return;
   if(confirm(`取消「${byId(l[l.length - 1].id).name}」這一筆？（只在按錯時使用）`)){ l.pop(); save(); setCard(null); render(); }
