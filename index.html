@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1151 管理學期末佈展｜B 班 vs D 班</title>
+<meta name="description" content="元智大學 1151 管理學期末佈展，12/21–12/24。來看展、掃碼簽到，幫你喜歡的班級加一票。">
+<style>
+  :root{
+    --navy:#1F2A44; --coral:#E4572E; --teal:#1B998B; --ink:#222; --grey:#6b7280; --bg:#f6f7fb; --card:#fff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+  header{background:var(--navy);color:#fff;padding:28px 20px 34px;text-align:center}
+  header .tag{display:inline-block;font-size:13px;letter-spacing:.1em;background:rgba(255,255,255,.12);padding:3px 12px;border-radius:99px}
+  header h1{margin:12px 0 6px;font-size:clamp(26px,6vw,40px);line-height:1.25}
+  header p{margin:0;opacity:.85}
+  main{max-width:760px;margin:-20px auto 40px;padding:0 16px}
+  .card{background:var(--card);border-radius:16px;box-shadow:0 2px 10px rgba(31,42,68,.08);padding:20px;margin-bottom:16px}
+  h2{font-size:18px;margin:0 0 12px;color:var(--navy)}
+  .vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:8px}
+  .team .name{font-size:15px;color:var(--grey)}
+  .team .num{font-size:clamp(44px,12vw,72px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .team.b .num{color:var(--coral)} .team.d .num{color:var(--teal)}
+  .vs .mid{font-weight:800;color:#c0c4cc;font-size:20px}
+  .bar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:#e5e7eb;margin:14px 0 6px}
+  .bar .b{background:var(--coral);transition:width .6s} .bar .d{background:var(--teal);transition:width .6s}
+  .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--grey);flex-wrap:wrap;gap:4px}
+  .countdown{font-size:15px;text-align:center;margin-top:12px;color:var(--navy);font-weight:600}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .btn{display:block;text-align:center;text-decoration:none;color:#fff;border-radius:12px;padding:16px 10px;font-weight:700;font-size:17px}
+  .btn small{display:block;font-weight:400;font-size:12px;opacity:.9}
+  .btn.b{background:var(--coral)} .btn.d{background:var(--teal)}
+  ol,ul{margin:0;padding-left:1.3em} li{margin:4px 0}
+  .note{font-size:13px;color:var(--grey);margin-top:10px}
+  .tags{display:flex;gap:8px;flex-wrap:wrap}
+  .tags span{background:#eef0f6;border-radius:99px;padding:4px 12px;font-size:14px;color:var(--navy)}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td{padding:7px 4px;border-bottom:1px solid #eef0f4;vertical-align:top}
+  td:first-child{white-space:nowrap;color:var(--navy);font-weight:600;width:7.5em}
+  footer{text-align:center;color:var(--grey);font-size:12px;padding:10px 0 30px}
+  .closed .btns{opacity:.45;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <span class="tag">元智大學・1151 管理學・期末佈展</span>
+  <h1>B 班 vs D 班<br>誰的展，讓更多人停下來？</h1>
+  <p id="when">12/21（一）– 12/24（四）　<span id="venue"></span></p>
+</header>
+
+<main>
+  <section class="card" id="board" aria-live="polite">
+    <h2>即時簽到人數</h2>
+    <div class="vs">
+      <div class="team b"><div class="name">B 班</div><div class="num" id="nB">–</div></div>
+      <div class="mid">VS</div>
+      <div class="team d"><div class="name">D 班</div><div class="num" id="nD">–</div></div>
+    </div>
+    <div class="bar"><div class="b" id="barB" style="width:50%"></div><div class="d" id="barD" style="width:50%"></div></div>
+    <div class="meta"><span id="last">最後一筆簽到：–</span><span id="upd">每分鐘自動更新</span></div>
+    <div class="countdown" id="cd"></div>
+    <p class="note">只算「現場關鍵字正確、非修課學生、在截止前」的簽到，末 4 碼重複只算 1 次。數字會比實際晚幾分鐘。</p>
+  </section>
+
+  <section class="card" id="signin">
+    <h2>我在展場，要簽到</h2>
+    <div class="btns">
+      <a class="btn b" id="goB" href="https://docs.google.com/forms/d/e/1FAIpQLScEilydH1fH6ab7bbaXa5Yjm90bWWzh6Mug--MNVGextwEgDw/viewform" target="_blank" rel="noopener">B 班的展<small>幫 B 班簽到</small></a>
+      <a class="btn d" id="goD" href="https://docs.google.com/forms/d/e/1FAIpQLSdS0F0iTWLwn25YcPxuhsaeQBPoLyTn8cNKGNtbVgSKAPD78A/viewform" target="_blank" rel="noopener">D 班的展<small>幫 D 班簽到</small></a>
+    </div>
+    <ol class="note" style="margin-top:12px">
+      <li>不用登入。每班每人簽一次就好：要填「學號末 4 碼」（校外人士填手機末 4 碼），重複簽只算 1 次。</li>
+      <li>「現場關鍵字」寫在展場的簽到牌上，每天換一次，要到現場才看得到。</li>
+      <li>可以選最多 3 組你喜歡的作品。</li>
+      <li>用手機相機掃 QR 碼；用 LINE 或 IG 掃，有時會打不開表單。</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>展期與活動</h2>
+    <table>
+      <tr><td>12/21（一）</td><td>開展</td></tr>
+      <tr><td>12/22（二）</td><td>B 班各組現場解說</td></tr>
+      <tr><td>12/24（四）</td><td>D 班各組現場解說</td></tr>
+      <tr><td>12/24 12:00</td><td>簽到截止</td></tr>
+      <tr><td>12/24 12:30</td><td>公布結果、頒獎、兩班大合照，歡迎一起來</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>這學期，他們做了什麼？</h2>
+    <p style="margin:0 0 8px">16 個小組各自策展，把一學期的管理實作攤開來給你看，例如：</p>
+    <ul>
+      <li>生態酒專案：從提案到說服酒廠，哪一款酒走到了最後？</li>
+      <li>把管理大師請回來：學生自製的管理大師影片</li>
+      <li>校園樹木碳存量盤查</li>
+      <li>校園任務：激勵、領導、監督與控制的現場實驗</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>在 IG 幫忙宣傳</h2>
+    <div class="tags"><span>#元智管理學B班佈展</span><span>#元智管理學D班佈展</span></div>
+    <p class="note">發文時加上班級標籤，讓更多人知道。</p>
+  </section>
+</main>
+<footer>元智大學 1151 管理學・本頁只顯示兩班總人數，不顯示個人資料</footer>
+
+<script>
+// ===== 設定（老師可改這裡） =====
+const VENUE = "";  // 場地確定後填，例如 "地點：○○館一樓大廳"
+const CSV_URL = "https://docs.google.com/spreadsheets/d/1W0noVQq2v1kHW4Q6R4A0rFglVoGfE7gC6J5LBEsycf4/pub?gid=854529631&single=true&output=csv";
+const DEADLINE = new Date("2026-12-24T12:00:00+08:00");
+const OPEN_AT  = new Date("2026-12-21T00:00:00+08:00");
+// ================================
+
+document.getElementById("venue").textContent = VENUE;
+
+function parseCSV(t){
+  return t.trim().split(/\r?\n/).map(line=>{
+    const out=[]; let cur="", q=false;
+    for(let i=0;i<line.length;i++){
+      const c=line[i];
+      if(q){ if(c=='"'&&line[i+1]=='"'){cur+='"';i++;} else if(c=='"') q=false; else cur+=c; }
+      else if(c=='"') q=true; else if(c==','){out.push(cur);cur="";} else cur+=c;
+    }
+    out.push(cur); return out;
+  });
+}
+
+async function load(){
+  try{
+    const r = await fetch(CSV_URL + "&t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    const rows = parseCSV(await r.text());
+    const m = {}; rows.forEach(x=>{ if(x[0]) m[x[0].trim()] = (x[1]||"").trim(); });
+    const b = parseInt(m.B,10)||0, d = parseInt(m.D,10)||0, s = b+d;
+    document.getElementById("nB").textContent = b;
+    document.getElementById("nD").textContent = d;
+    document.getElementById("barB").style.width = (s? b/s*100 : 50) + "%";
+    document.getElementById("barD").style.width = (s? d/s*100 : 50) + "%";
+    document.getElementById("last").textContent = "最後一筆簽到：" + (m.last || "–");
+    document.getElementById("upd").textContent = "更新於 " + new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit"});
+  }catch(e){
+    document.getElementById("upd").textContent = "統計暫時讀不到，稍後自動再試";
+  }
+}
+
+function tick(){
+  const now = new Date(), el = document.getElementById("cd");
+  if(now < OPEN_AT){
+    const dd = Math.ceil((OPEN_AT-now)/86400000);
+    el.textContent = "距離開展還有 " + dd + " 天";
+  }else if(now < DEADLINE){
+    let s = Math.floor((DEADLINE-now)/1000);
+    const d = Math.floor(s/86400); s%=86400;
+    const h = Math.floor(s/3600); s%=3600;
+    const mi = Math.floor(s/60); s%=60;
+    el.textContent = "簽到倒數 " + (d? d+" 天 ":"") + String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  }else{
+    el.textContent = "簽到已截止！12/24 12:30 公布結果＋大合照";
+    document.body.classList.add("closed");
+  }
+}
+
+load(); setInterval(load, 60000);
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
